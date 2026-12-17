@@ -1,5 +1,9 @@
 name: Victoria model asset check
+
 on:
+  push:
+    branches:
+      - victoria-0.4.1-test
   workflow_dispatch:
 permissions:
   contents: read
