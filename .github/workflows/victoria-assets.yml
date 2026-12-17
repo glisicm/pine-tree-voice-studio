@@ -1,0 +1,41 @@
+name: Victoria model asset check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Fetch metadata and calculate SHA256 for Victoria assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, urllib.request, hashlib, pathlib
+          repo='OxReD112/kokoro-german-victoria-web'
+          names=['kokoro-e2e-int8.onnx','kokoro-e2e-int8.onnx.data','vocab_index.json','dict_de.json','voices/df_victoria.bin']
+          out=pathlib.Path('victoria-assets-report.txt')
+          with out.open('w') as report:
+              report.write('Source: https://huggingface.co/'+repo+'\n')
+              for name in names:
+                  url='https://huggingface.co/'+repo+'/resolve/main/'+name
+                  req=urllib.request.Request(url,headers={'User-Agent':'VoiceStudioAssetAudit/0.4.1'})
+                  try:
+                      with urllib.request.urlopen(req,timeout=90) as response:
+                          h=hashlib.sha256(); size=0
+                          while True:
+                              b=response.read(1024*1024)
+                              if not b: break
+                              size+=len(b);h.update(b)
+                      line=f'{name} | {size} bytes | SHA256 {h.hexdigest()}'
+                  except Exception as e:
+                      line=f'{name} | FAILED | {type(e).__name__}: {e}'
+                  print(line);report.write(line+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: victoria-asset-report
+          path: victoria-assets-report.txt
+          retention-days: 7
